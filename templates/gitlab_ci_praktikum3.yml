@@ -1,0 +1,43 @@
+stages:
+  - build
+  - test
+  - deploy
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+write-job:
+  stage: build
+  script:
+    - 'sed -i s"/Lorem ipsum/\"Hello from ${CI_COMMIT_REF_NAME}!\"/"g index.html'
+  artifacts:
+    paths:
+      - "index.html"
+
+test:
+  stage: test
+  script: html-validate index.html
+
+echo-job-dev:
+  stage: deploy
+  script:
+    - docker cp index.html nginx_dev:/usr/share/nginx/html/index.html
+  environment:
+    name: dev
+    url: http://dev.127.0.0.1.nip.io
+  rules:
+    - if: '$CI_COMMIT_BRANCH != "main"'
+
+echo-job-production:
+  stage: deploy
+  script:
+    - docker cp index.html nginx_production:/usr/share/nginx/html/index.html
+  environment:
+    name: production
+    url: http://production.127.0.0.1.nip.io
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'

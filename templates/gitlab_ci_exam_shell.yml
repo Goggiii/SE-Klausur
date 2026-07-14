@@ -1,0 +1,22 @@
+stages:
+  - build
+  - test
+  - deploy
+
+build-job:
+  stage: build
+  script:
+    - echo "Build stage already complete"
+
+test-job:
+  stage: test
+  script:
+    - npm ci
+    - npm test
+
+deploy-job:
+  stage: deploy
+  script:
+    - docker build -t exam-app .
+    - docker rm -f exam-app 2>/dev/null || true
+    - docker run -d --name exam-app -p 4200:4200 exam-app

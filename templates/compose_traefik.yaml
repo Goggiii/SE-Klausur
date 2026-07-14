@@ -1,0 +1,29 @@
+services:
+  traefik:
+    container_name: traefik
+    image: traefik:v3
+    restart: always
+    command:
+      - --api.insecure
+      - --entrypoints.http.address=:80
+      - --providers.docker
+      - --providers.docker.exposedbydefault=false
+    network_mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  production:
+    container_name: nginx_production
+    image: nginx
+    restart: always
+    labels:
+      traefik.enable: true
+      traefik.http.routers.production.rule: Host(`production.127.0.0.1.nip.io`)
+
+  dev:
+    container_name: nginx_dev
+    image: nginx
+    restart: always
+    labels:
+      traefik.enable: true
+      traefik.http.routers.dev.rule: Host(`dev.127.0.0.1.nip.io`)

@@ -1,0 +1,66 @@
+stages:
+  - lint
+  - test
+  - commitChanges
+  - deploy
+
+variables:
+  MAJOR:
+    value: "0"
+    description: "Major Release"
+  MINOR:
+    value: "0"
+    description: "Minor Release"
+  PATCH:
+    value: "0"
+    description: "Patch Release"
+
+Fix linting errors:
+  stage: lint
+  script:
+    - npm install
+    - npm run lint:fix
+    - |
+      CHANGES=$(git status --porcelain | wc -l)
+      if [ "$CHANGES" != "0" ]; then
+        git config --global user.email "${GIT_USER_EMAIL:-$GITLAB_USER_EMAIL}"
+        git config --global user.name "${GIT_USER_NAME:-$GITLAB_USER_NAME}"
+        git commit -a -m "${CI_JOB_NAME}"
+        git push "https://gitlab-ci-token:$PROJECT_ACCESS_TOKEN@$CI_SERVER_HOST/$CI_PROJECT_PATH.git" HEAD:$CI_COMMIT_REF_NAME
+        exit 1
+      fi
+
+Test application:
+  stage: test
+  script:
+    - npm clean-install-test
+  coverage: /All\sfiles.*?\s+(\d+.\d+)/
+
+Merge manually into production:
+  stage: commitChanges
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "main" || $CI_COMMIT_REF_NAME == "production"'
+      when: never
+    - when: manual
+  allow_failure: false
+  script:
+    - git config --global user.email "${GIT_USER_EMAIL:-$GITLAB_USER_EMAIL}"
+    - git config --global user.name "${GIT_USER_NAME:-$GITLAB_USER_NAME}"
+    - git stash --all
+    - git checkout origin/production
+    - git merge --no-ff -m "Merge '$CI_COMMIT_REF_NAME' into 'production'" origin/$CI_COMMIT_REF_NAME
+    - git tag -a v$MAJOR.$MINOR.$PATCH -m "version $MAJOR.$MINOR.$PATCH"
+    - git push "https://gitlab-ci-token:$PROJECT_ACCESS_TOKEN@$CI_SERVER_HOST/$CI_PROJECT_PATH.git" --tags -o ci.skip
+    - git push "https://gitlab-ci-token:$PROJECT_ACCESS_TOKEN@$CI_SERVER_HOST/$CI_PROJECT_PATH.git" HEAD:production
+
+Deploy:
+  stage: deploy
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "production"'
+      when: always
+    - when: never
+  script:
+    - curl -s -o /dev/null "https://api.render.com/deploy/<SERVICE_ID>?key=${DEPLOY_KEY}"
+  environment:
+    name: production
+    url: https://<PUBLIC-SERVICE-URL>

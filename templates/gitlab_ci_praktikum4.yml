@@ -1,0 +1,26 @@
+stages:
+  - lint
+  - test
+
+Fix linting errors:
+  stage: lint
+  script:
+    - npm install
+    - npm run lint:fix
+    - |
+      CHANGES=$(git status --porcelain | wc -l)
+      if [ "$CHANGES" != "0" ]; then
+        git config --global user.email "${GIT_USER_EMAIL:-$GITLAB_USER_EMAIL}"
+        git config --global user.name "${GIT_USER_NAME:-$GITLAB_USER_NAME}"
+        git commit -a -m "${CI_JOB_NAME}"
+        git push "https://gitlab-ci-token:$PROJECT_ACCESS_TOKEN@$CI_SERVER_HOST/$CI_PROJECT_PATH.git" HEAD:$CI_COMMIT_REF_NAME
+        exit 1
+      fi
+
+Test application:
+  stage: test
+  script:
+    - npm clean-install-test
+  coverage: /All\sfiles.*?\s+(\d+.\d+)/
+  # Robuster:
+  # coverage: /All\sfiles.*?\s+(\d+(?:\.\d+)?)/
